@@ -1299,6 +1299,28 @@ async function getNewsBySlug(
 // FORMAT ARTICLE BODY
 // ==================================================
 
+function linkifyNewsText(value) {
+  const pattern = /https?:\/\/[^\s<>"'「」『』【】（）。，、！？]+/gi;
+  let result = "";
+  let last = 0;
+  for (const match of value.matchAll(pattern)) {
+    result += escapeHTML(value.slice(last, match.index));
+    let raw = match[0];
+    while (/[.,!?;:]$/.test(raw) ||
+      (raw.endsWith(")") && raw.split(")").length > raw.split("(").length) ||
+      (raw.endsWith("]") && raw.split("]").length > raw.split("[").length)) {
+      raw = raw.slice(0, -1);
+    }
+    const safe = getSafeNewsImageUrl(raw);
+    result += safe
+      ? `<a class="article-link" href="${escapeHTML(safe)}" target="_blank" rel="noopener noreferrer">${escapeHTML(raw)}</a>`
+      : escapeHTML(raw);
+    result += escapeHTML(match[0].slice(raw.length));
+    last = match.index + match[0].length;
+  }
+  return result + escapeHTML(value.slice(last));
+}
+
 function formatArticleBody(
   body
 ) {
@@ -1454,9 +1476,7 @@ function formatArticleBody(
         // ==============================
 
         const escaped =
-          escapeHTML(
-            part.value
-          );
+          part.value;
 
 
         /*
@@ -1482,7 +1502,7 @@ function formatArticleBody(
             (paragraph) => {
 
               const withBreaks =
-                paragraph
+                linkifyNewsText(paragraph)
                   .replace(
                     /\n/g,
                     "<br>"
@@ -1590,7 +1610,11 @@ async function renderArticle() {
     `${article.title} | AN:RIEL`;
 
 
-  container.innerHTML = `
+  container.innerHTML = renderNewsArticleHTML(article);
+}
+
+function renderNewsArticleHTML(article) {
+  return `
 
     <article class="news-article">
 
@@ -1643,3 +1667,6 @@ async function renderArticle() {
   `;
 
 }
+
+// Shared article renderer for the admin preview (loaded as an isolated module).
+window.ANRIELNewsArticle = { render: renderNewsArticleHTML };

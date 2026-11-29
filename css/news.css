@@ -743,3 +743,10 @@ a.news-pagination-number:hover {
   }
 
 }
+/* NEWS body links */
+.article-body .article-link {
+  color: #245b9e;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+.article-body .article-link:hover { opacity: 0.75; }

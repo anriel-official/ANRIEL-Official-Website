@@ -7,7 +7,12 @@
 <meta content="noindex, nofollow" name="robots"/>
 <title>NEWS管理 | AN:RIEL ADMIN</title>
 <link href="../../css/admin.css" rel="stylesheet"/>
-<style>body:not(.news-access-ready) main { visibility:hidden; }</style>
+<style>
+body:not(.news-access-ready) main { visibility:hidden; }
+#newsPreviewDialog { width: min(1000px, 94vw); max-height: 90vh; padding: 16px; border: 0; border-radius: 16px; box-sizing: border-box; }
+#newsPreviewDialog::backdrop { background: rgba(0,0,0,.55); }
+#newsPreviewFrame { width: 100%; height: 70vh; border: 0; display: block; }
+</style>
 </head>
 <body class="admin-page" data-admin-feature="news">
 <!-- ==================================================
@@ -348,6 +353,7 @@
                   保存
 
                 </button>
+<button class="admin-secondary-button" id="newsPreviewButton" type="button">プレビュー</button>
 <button class="admin-secondary-button" id="newsCancelButtonBottom" type="button">
 
                   キャンセル
@@ -355,6 +361,10 @@
                 </button>
 </div>
 </form>
+<dialog id="newsPreviewDialog" aria-labelledby="newsPreviewHeading">
+<div class="editor-heading"><h3 id="newsPreviewHeading">NEWSプレビュー（未保存の内容）</h3><button class="admin-secondary-button" id="newsPreviewClose" type="button">編集に戻る</button></div>
+<iframe id="newsPreviewFrame" title="NEWS記事プレビュー" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
+</dialog>
 </div>
 </div>
 <!-- ==================================================
@@ -1192,5 +1202,22 @@
     );
 
   </script>
+<script type="module">
+import "../../js/news.js";
+const dialog = document.getElementById("newsPreviewDialog");
+const frame = document.getElementById("newsPreviewFrame");
+const field = id => document.getElementById(id).value;
+document.getElementById("newsPreviewButton").addEventListener("click", () => {
+  const article = {
+    title: field("newsTitle"), category: field("newsCategory"),
+    published_at: field("newsPublishedAt") || new Date().toISOString(),
+    body: field("newsBody")
+  };
+  frame.srcdoc = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../../css/style.css"><link rel="stylesheet" href="../../css/news.css"></head><body><main class="news-page"><section class="article-section"><div class="article-inner"><article class="article-panel">${window.ANRIELNewsArticle.render(article)}</article></div></section></main></body></html>`;
+  dialog.showModal();
+});
+document.getElementById("newsPreviewClose").addEventListener("click", () => dialog.close());
+dialog.addEventListener("close", () => { frame.srcdoc = ""; });
+</script>
 </body>
 </html>
