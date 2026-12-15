@@ -3295,3 +3295,11 @@ a {
 #adminGoodsList .goods-group-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
 #adminGoodsList .goods-group-count { flex-shrink: 0; font-size: .85em; }
 #adminGoodsList .goods-group-items { padding: 0 12px; border-top: 1px solid #d9dde3; }
+
+/* GOODS reorder */
+#adminGoodsList .goods-sort-controls { display:flex; flex-direction:column; gap:4px; flex:none; }
+#adminGoodsList .goods-sort-controls button { border:1px solid #c9cdd4; border-radius:4px; background:transparent; color:inherit; min-width:30px; min-height:28px; cursor:pointer; }
+#adminGoodsList .goods-sort-controls .goods-drag-handle { cursor:grab; font-size:20px; }
+#adminGoodsList .goods-drop-before { box-shadow: inset 0 3px #5978bd; }
+#adminGoodsList .goods-drop-after { box-shadow: inset 0 -3px #5978bd; }
+#adminGoodsList[aria-busy="true"] { opacity:.65; pointer-events:none; }

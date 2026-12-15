@@ -1687,6 +1687,8 @@ async function loadGoods() {
 /* =========================================================
    RENDER GOODS LIST
 \========================================================= */
+let goodsReordering = false;
+let goodsDrag = null;
 function renderGoodsList() {
   if (!adminGoodsList) {
     return;
@@ -1721,8 +1723,8 @@ function renderGoodsList() {
       <button type="button" class="admin-secondary-button" data-goods-expand>すべて展開</button>
       <button type="button" class="admin-secondary-button" data-goods-collapse>すべて閉じる</button>
     </div>
-    ${sections.map(([, group]) => `
-      <details class="goods-event-group">
+    ${sections.map(([key, group]) => `
+      <details class="goods-event-group" data-group-key="${escapeGoodsHTML(key ?? "__none__")}">
         <summary><span class="goods-group-name">${escapeGoodsHTML(group.name)}</span><span class="goods-group-count">${group.items.length}件</span></summary>
         <div class="goods-group-items">${group.items.map(renderGoodsListItem).join("")}</div>
       </details>`).join("")}`;
@@ -1781,7 +1783,12 @@ function renderGoodsListItem(item) {
               `
               : "";
           return `
-            <div class="admin-list-item">
+            <div class="admin-list-item goods-sort-item" data-sort-id="${escapeGoodsHTML(String(item.id))}">
+              <div class="goods-sort-controls">
+                <button type="button" draggable="true" class="goods-drag-handle" title="ドラッグして並び替え" aria-label="ドラッグして並び替え">⠿</button>
+                <button type="button" data-sort-step="-1" aria-label="上へ移動">↑</button>
+                <button type="button" data-sort-step="1" aria-label="下へ移動">↓</button>
+              </div>
               ${imageHTML}
               <div class="admin-list-main">
                 <div class="admin-list-meta">
@@ -1859,6 +1866,73 @@ function renderGoodsListItem(item) {
             </div>
           `;
 }
+// Goods use one global sort_order, shared by every event.
+async function reorderGoods(source, target, after) {
+  if (goodsReordering || source === target) return;
+  const next = goodsItems.slice();
+  const from = next.findIndex(item => String(item.id) === source);
+  if (from < 0 || !next.some(item => String(item.id) === target)) return;
+  const [item] = next.splice(from, 1);
+  next.splice(next.findIndex(item => String(item.id) === target) + Number(after), 0, item);
+  const open = new Set([...adminGoodsList.querySelectorAll('details[open]')].map(el => el.dataset.groupKey));
+  const changes = next.map((item, i) => ({item, order: (i + 1) * 10})).filter(x => x.item.sort_order !== x.order);
+  goodsReordering = true;
+  adminGoodsList.setAttribute('aria-busy', 'true');
+  const saved = [];
+  try {
+    for (const change of changes) {
+      const {error} = await supabaseClient.from('goods').update({sort_order: change.order}).eq('id', change.item.id);
+      if (error) throw error;
+      saved.push(change);
+    }
+  } catch (error) {
+    console.error('GOODS SORT ERROR', error);
+    for (const change of saved.reverse()) {
+      try {
+        const {error: rollbackError} = await supabaseClient.from('goods').update({sort_order: change.item.sort_order}).eq('id', change.item.id);
+        if (rollbackError) console.error('GOODS SORT ROLLBACK ERROR', rollbackError);
+      } catch (rollbackError) { console.error(rollbackError); }
+    }
+    alert('並び替えの保存に失敗しました。再読み込みして確認してください。');
+  } finally {
+    try { await loadGoods(); } finally {
+      adminGoodsList.querySelectorAll('details').forEach(el => { el.open = open.has(el.dataset.groupKey); });
+      goodsReordering = false;
+      adminGoodsList.removeAttribute('aria-busy');
+    }
+  }
+}
+function clearGoodsDrag() {
+  adminGoodsList?.querySelectorAll('.goods-drop-before,.goods-drop-after').forEach(el => el.classList.remove('goods-drop-before','goods-drop-after'));
+}
+adminGoodsList?.addEventListener('dragstart', event => {
+  const handle = event.target.closest('.goods-drag-handle');
+  if (!handle || goodsReordering) { event.preventDefault(); return; }
+  const row = handle.closest('.goods-sort-item');
+  goodsDrag = {id: row.dataset.sortId, group: row.parentElement};
+  event.dataTransfer.setData('text/plain', goodsDrag.id);
+  event.dataTransfer.effectAllowed = 'move';
+});
+adminGoodsList?.addEventListener('dragover', event => {
+  const row = event.target.closest('.goods-sort-item');
+  clearGoodsDrag();
+  if (!goodsDrag || !row || row.parentElement !== goodsDrag.group || row.dataset.sortId === goodsDrag.id) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'move';
+  const rect = row.getBoundingClientRect();
+  row.classList.add(event.clientY > rect.top + rect.height / 2 ? 'goods-drop-after' : 'goods-drop-before');
+});
+adminGoodsList?.addEventListener('drop', async event => {
+  const row = event.target.closest('.goods-sort-item');
+  const drag = goodsDrag;
+  goodsDrag = null;
+  clearGoodsDrag();
+  if (!drag || !row || row.parentElement !== drag.group) return;
+  event.preventDefault();
+  const rect = row.getBoundingClientRect();
+  await reorderGoods(drag.id, row.dataset.sortId, event.clientY > rect.top + rect.height / 2);
+});
+adminGoodsList?.addEventListener('dragend', () => { goodsDrag = null; clearGoodsDrag(); });
 /* =========================================================
    EDIT GOODS
 \========================================================= */
@@ -2379,6 +2453,15 @@ adminGoodsList
   ?.addEventListener(
     "click",
     async (event) => {
+      if (goodsReordering) return;
+      const step = event.target.closest('[data-sort-step]');
+      if (step) {
+        const row = step.closest('.goods-sort-item');
+        const down = step.dataset.sortStep === '1';
+        const target = down ? row.nextElementSibling : row.previousElementSibling;
+        if (target?.dataset.sortId) await reorderGoods(row.dataset.sortId, target.dataset.sortId, down);
+        return;
+      }
       const expand = event.target.closest("[data-goods-expand]");
       const collapse = event.target.closest("[data-goods-collapse]");
       if (expand || collapse) {
