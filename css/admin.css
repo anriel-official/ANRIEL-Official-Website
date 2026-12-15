@@ -3257,3 +3257,41 @@ a {
 .weekly-dropzone.dragover{background:#e9efff;border-color:#5d78c9}
 .weekly-publish{display:flex;gap:10px;align-items:center;margin:22px 0;font-weight:700}
 .weekly-actions{display:flex;gap:12px;flex-wrap:wrap}
+
+/* GOODS: event accordion */
+#adminGoodsList .goods-group-controls {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+#adminGoodsList .goods-event-group {
+  border: 1px solid #d9dde3;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+#adminGoodsList .goods-event-group > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  cursor: pointer;
+  list-style: none;
+  background: rgba(128, 128, 128, .07);
+}
+#adminGoodsList .goods-event-group > summary::-webkit-details-marker { display: none; }
+#adminGoodsList .goods-event-group > summary::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+#adminGoodsList .goods-event-group[open] > summary::before { transform: rotate(45deg); }
+#adminGoodsList .goods-group-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+#adminGoodsList .goods-group-count { flex-shrink: 0; font-size: .85em; }
+#adminGoodsList .goods-group-items { padding: 0 12px; border-top: 1px solid #d9dde3; }

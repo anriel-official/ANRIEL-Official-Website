@@ -1698,10 +1698,37 @@ function renderGoodsList() {
       </p>`;
     return;
   }
-  adminGoodsList.innerHTML =
-    goodsItems
-      .map(
-        (item) => {
+  const groups = new Map();
+  const unassigned = [];
+  for (const item of goodsItems) {
+    const links = (item.goods_event_links || []).filter(link => link.goods_events?.name);
+    const seen = new Set();
+    for (const link of links) {
+      const key = String(link.event_id);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (!groups.has(key)) groups.set(key, { name: link.goods_events.name, items: [] });
+      groups.get(key).items.push(item);
+    }
+    if (!seen.size) unassigned.push(item);
+  }
+  const order = new Map(goodsEvents.map((event, index) => [String(event.id), index]));
+  const sections = [...groups.entries()].sort(([a], [b]) =>
+    (order.get(a) ?? Infinity) - (order.get(b) ?? Infinity));
+  if (unassigned.length) sections.push([null, { name: "未区分", items: unassigned }]);
+  adminGoodsList.innerHTML = `
+    <div class="goods-group-controls">
+      <button type="button" class="admin-secondary-button" data-goods-expand>すべて展開</button>
+      <button type="button" class="admin-secondary-button" data-goods-collapse>すべて閉じる</button>
+    </div>
+    ${sections.map(([, group]) => `
+      <details class="goods-event-group">
+        <summary><span class="goods-group-name">${escapeGoodsHTML(group.name)}</span><span class="goods-group-count">${group.items.length}件</span></summary>
+        <div class="goods-group-items">${group.items.map(renderGoodsListItem).join("")}</div>
+      </details>`).join("")}`;
+}
+
+function renderGoodsListItem(item) {
           const eventNames =
             (
               item.goods_event_links ||
@@ -1831,9 +1858,6 @@ function renderGoodsList() {
               </div>
             </div>
           `;
-        }
-      )
-      .join("");
 }
 /* =========================================================
    EDIT GOODS
@@ -2355,6 +2379,14 @@ adminGoodsList
   ?.addEventListener(
     "click",
     async (event) => {
+      const expand = event.target.closest("[data-goods-expand]");
+      const collapse = event.target.closest("[data-goods-collapse]");
+      if (expand || collapse) {
+        adminGoodsList.querySelectorAll(".goods-event-group").forEach(group => {
+          group.open = Boolean(expand);
+        });
+        return;
+      }
       const editButton =
         event.target.closest(
           "[data-goods-edit]"
