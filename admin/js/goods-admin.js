@@ -598,10 +598,10 @@ async function editGoodsEvent(id) {
   } finally { goodsEventBusy = false; }
 }
 
-async function moveGoodsEvent(id, direction) {
+async function moveGoodsEvent(id, direction, targetId = null) {
   if (goodsEventBusy) return;
   const index = goodsEvents.findIndex(item => String(item.id) === String(id));
-  const otherIndex = index + (direction === 'up' ? -1 : 1);
+  const otherIndex = targetId === null ? index + (direction === 'up' ? -1 : 1) : goodsEvents.findIndex(item => String(item.id) === String(targetId));
   if (index < 0 || otherIndex < 0 || otherIndex >= goodsEvents.length) return;
   goodsEventBusy = true;
   const original = [...goodsEvents];
@@ -1625,6 +1625,8 @@ async function loadGoods() {
       external_url,
       published,
       sort_order,
+      sale_ends_at,
+      sale_ended,
       created_at,
       updated_at,
       goods_event_links (
@@ -1723,9 +1725,9 @@ function renderGoodsList() {
       <button type="button" class="admin-secondary-button" data-goods-expand>すべて展開</button>
       <button type="button" class="admin-secondary-button" data-goods-collapse>すべて閉じる</button>
     </div>
-    ${sections.map(([key, group]) => `
+    ${sections.map(([key, group], index) => `
       <details class="goods-event-group" data-group-key="${escapeGoodsHTML(key ?? "__none__")}">
-        <summary><span class="goods-group-name">${escapeGoodsHTML(group.name)}</span><span class="goods-group-count">${group.items.length}件</span></summary>
+        <summary><span class="goods-group-name">${escapeGoodsHTML(group.name)}</span><span class="goods-group-count">${group.items.length}件</span>${key === null ? "" : `<button type="button" class="admin-secondary-button" data-group-move="up" ${index === 0 ? "disabled" : ""} aria-label="イベントを上へ">↑</button><button type="button" class="admin-secondary-button" data-group-move="down" ${index === sections.filter(([k]) => k !== null).length - 1 ? "disabled" : ""} aria-label="イベントを下へ">↓</button>`}</summary>
         <div class="goods-group-items">${group.items.map(renderGoodsListItem).join("")}</div>
       </details>`).join("")}`;
 }
@@ -1795,6 +1797,7 @@ function renderGoodsListItem(item) {
                   <span class="status-badge ${statusClass}">
                     ${statusText}
                   </span>
+                  ${item.sale_ended || (item.sale_ends_at && Date.parse(item.sale_ends_at) <= Date.now()) ? '<span class="goods-sale-ended">販売終了</span>' : ""}
                   ${
                     categoryNames.length
                       ? `
@@ -1971,6 +1974,8 @@ async function editGoods(id) {
     goodsSortOrder.value =
       item.sort_order ?? 0;
   }
+  document.getElementById('goodsSaleEndsAt').value = item.sale_ends_at ? new Date(Date.parse(item.sale_ends_at) + 9*3600000).toISOString().slice(0,16) : '';
+  document.getElementById('goodsSaleEnded').checked = Boolean(item.sale_ended);
   if (goodsDescription) {
     goodsDescription.value =
       item.description || "";
@@ -2217,12 +2222,12 @@ async function saveGoods(event) {
     goodsPrice?.value !== ""
       ? Number(goodsPrice.value)
       : null;
-  const sortOrderValue =
-    goodsSortOrder?.value !== ""
-      ? Number(goodsSortOrder.value)
-      : 0;
+  const sortOrderValue = editingId ? (goodsItems.find(item => String(item.id) === String(editingId))?.sort_order ?? 0) : Math.max(0, ...goodsItems.map(item => Number(item.sort_order) || 0)) + 10;
+  const saleEnd = document.getElementById('goodsSaleEndsAt').value;
   const payload = {
     name,
+    sale_ends_at: saleEnd ? new Date(saleEnd + ':00+09:00').toISOString() : null,
+    sale_ended: document.getElementById('goodsSaleEnded').checked,
     price:
       Number.isFinite(priceValue)
         ? priceValue
@@ -2453,7 +2458,19 @@ adminGoodsList
   ?.addEventListener(
     "click",
     async (event) => {
-      if (goodsReordering) return;
+      if (goodsReordering || goodsEventBusy) return;
+      const groupMove = event.target.closest('[data-group-move]');
+      if (groupMove) {
+        event.preventDefault();
+        const group = groupMove.closest('details');
+        const target = groupMove.dataset.groupMove === 'up' ? group.previousElementSibling : group.nextElementSibling;
+        if (!target?.dataset.groupKey || target.dataset.groupKey === '__none__') return;
+        const open = new Set([...adminGoodsList.querySelectorAll('details[open]')].map(el => el.dataset.groupKey));
+        await moveGoodsEvent(group.dataset.groupKey, groupMove.dataset.groupMove, target.dataset.groupKey);
+        renderGoodsList();
+        adminGoodsList.querySelectorAll('details').forEach(el => { el.open = open.has(el.dataset.groupKey); });
+        return;
+      }
       const step = event.target.closest('[data-sort-step]');
       if (step) {
         const row = step.closest('.goods-sort-item');

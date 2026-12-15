@@ -1963,3 +1963,5 @@
 
 /* Hide GOODS menu toggle on desktop; show only on mobile */
 @media (min-width: 769px) { .site-header .menu-toggle { display: none; } }
+
+.goods-sale-ended { display:inline-block; background:#454545; color:#fff; border-radius:4px; padding:3px 8px; font-size:12px; font-weight:600; }

@@ -344,6 +344,8 @@ async function loadPublicGoods() {
       external_url,
       published,
       sort_order,
+      sale_ends_at,
+      sale_ended,
       created_at,
 
       goods_event_links (
@@ -719,7 +721,7 @@ function createGoodsMetaHTML(item) {
       )
       .filter(Boolean);
 
-  let html = "";
+  let html = isGoodsSaleEnded(item) ? '<span class="goods-sale-ended">販売終了</span>' : "";
 
 
   /*
@@ -810,10 +812,14 @@ function createGoodsImageHTML(item) {
    CREATE CARD
 ========================================================= */
 
+function isGoodsSaleEnded(item) {
+  return Boolean(item.sale_ended || (item.sale_ends_at && Date.parse(item.sale_ends_at) <= Date.now()));
+}
+
 function createGoodsCardHTML(item) {
 
   const safeExternalUrl =
-    getSafeExternalUrl(
+    isGoodsSaleEnded(item) ? null : getSafeExternalUrl(
       item.external_url
     );
 
